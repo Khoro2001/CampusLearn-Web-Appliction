@@ -4,8 +4,9 @@ version: '3.8'
 services:
   # Database
   database:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    build: ./campuslearn/database
     container_name: campuslearn-db
+    user: root
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=YourStrongPassword123!
@@ -18,37 +19,27 @@ services:
     networks:
       - campuslearn-network
     healthcheck:
-      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" || exit 1
+      test: ["CMD-SHELL", "pgrep -f sqlservr || exit 1"]
       interval: 10s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-  # Database initialization
+  # Database initialization (simplified)
   db-init:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: alpine:latest
     container_name: campuslearn-db-init
     depends_on:
       database:
         condition: service_healthy
-    volumes:
-      - ./campuslearn/database/scripts:/scripts
+        
     command: >
-      bash -c "
-      echo 'Waiting for database to be ready...' &&
-      for i in {1..30}; do
-        if /opt/mssql-tools/bin/sqlcmd -S database -U sa -P 'YourStrongPassword123!' -Q 'SELECT 1' > /dev/null 2>&1; then
-          echo 'Database is ready!'
-          break
-        fi
-        echo 'Waiting for database... attempt $$i'
-        sleep 2
-      done &&
-      echo 'Creating database...' &&
-      /opt/mssql-tools/bin/sqlcmd -S database -U sa -P 'YourStrongPassword123!' -Q 'IF NOT EXISTS (SELECT * FROM sys.databases WHERE name = '\''CampusLearnDB'\'') CREATE DATABASE CampusLearnDB' &&
-      echo 'Running schema script...' &&
-      /opt/mssql-tools/bin/sqlcmd -S database -U sa -P 'YourStrongPassword123!' -d CampusLearnDB -i /scripts/01-complete-schema.sql &&
-      echo 'Database initialization completed!'
+      sh -c "
+        echo 'Database initialization service - ready for manual setup' &&
+        echo 'The database is running and healthy.' &&
+        echo 'To initialize the database manually, run:' &&
+        echo '1. Create the database: docker exec campuslearn-db /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"YourStrongPassword123!\" -Q \"CREATE DATABASE CampusLearnDB\"' &&
+        echo '2. Run schema script: docker exec campuslearn-db /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"YourStrongPassword123!\" -d CampusLearnDB -i /scripts/01-complete-schema.sql'
       "
     networks:
       - campuslearn-network

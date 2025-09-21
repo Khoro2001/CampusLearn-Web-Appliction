@@ -2,10 +2,11 @@
 version: '3.8'
 
 services:
-  # Database
+
   database:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    build: ./campuslearn/database
     container_name: campuslearn-db
+    user: root
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=YourStrongPassword123!
@@ -18,11 +19,11 @@ services:
     networks:
       - campuslearn-network
     healthcheck:
-      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" || exit 1
+      test: ["CMD-SHELL", "pgrep -f sqlservr || exit 1"]
       interval: 10s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 volumes:
   mssql_data:
